@@ -242,8 +242,8 @@ importers:
   .:
     devDependencies:
       jg-plans:
-        specifier: 0.6.1
-        version: 0.6.1
+        specifier: 0.7.0
+        version: 0.7.0
       prettier:
         specifier: 3.9.10
         version: 3.9.10
@@ -5483,10 +5483,6 @@ packages:
     resolution: {integrity: sha512-S7Bq9kmAK43xZeNQ41iubJ2LYxxyW3yMEoh2ciFkmm0/LAD3i2OgKOV4YPUL4j8NVGdjFuyJ5L8Ew6ti3wwVIQ==}
     engines: {node: '>=22.17.0'}
 
-  jg-exception@1.7.0:
-    resolution: {integrity: sha512-EmhkDdWxunZdYt+xjqe1G9tPbaSkVqF6xu/TxxChz7yVI+vXiWk8K5D+0J+masNL4MJwJv1sTDPC2x3QYMbJxA==}
-    engines: {node: '>=22.17.0'}
-
   jg-exception@1.7.1:
     resolution: {integrity: sha512-bi5yn3rtvFLlhjOiJJAREVE1mYXnENW3zoRcMOymNlgr09Z+Hy7ECgqGvIkqvINy+QDpki0u8XbmWSZpWpuwVQ==}
     engines: {node: '>=22.17.0'}
@@ -5495,17 +5491,13 @@ packages:
     resolution: {integrity: sha512-LEttOq6o3dqpim3v20IPF3bx+gWH7BHGels1hLTugpIghbnjycw+IgMMmSigrmpUVkBxhiwpLLMXsQliVfKfdQ==}
     engines: {node: '>=22.17.0'}
 
-  jg-plans@0.6.1:
-    resolution: {integrity: sha512-jlliFrcUMaDDrOiZtRwzdvqDXwTdPgPSi3dupCCU6TrmSL0WG1qXL5YuanjDwTVZDI8kbzeHZIaL+ZOQZa4PMQ==}
+  jg-plans@0.7.0:
+    resolution: {integrity: sha512-F15T2TDVQlmzbGIP+xX8w2wvnh0I5rXVjsl27FxBmR9TCw2U0A98pn3WpmZWxDnf9lUxMNr7dcrQhL0lvXwffg==}
     engines: {node: '>=24.15.0'}
     hasBin: true
 
   jg-process@1.7.0:
     resolution: {integrity: sha512-U+hM01+3L6nf9EfTz7kp3Qo+5nrRZGXmbYOTE1Iw01Qz4mIFZxjG8+GAnIQnGnKK8bNLSDo38gQoj/vUeS0Q5Q==}
-    engines: {node: '>=22.17.0'}
-
-  jg-utilities@1.7.0:
-    resolution: {integrity: sha512-Cdec4v/QW7TPaY68/McjGxLCvrwH7aKI9H0DsXoo3qi27R81DTbxVZpsg7/LVZ3Ah3Kai1OHiUgpju2rmF2VEA==}
     engines: {node: '>=22.17.0'}
 
   jg-utilities@1.8.0:
@@ -11420,18 +11412,16 @@ snapshots:
 
   jg-crypto@0.3.0:
     dependencies:
-      jg-exception: 1.7.0
-
-  jg-exception@1.7.0: {}
+      jg-exception: 1.7.1
 
   jg-exception@1.7.1: {}
 
   jg-fs@1.7.0:
     dependencies:
-      jg-exception: 1.7.0
-      jg-utilities: 1.7.0
+      jg-exception: 1.7.1
+      jg-utilities: 1.8.0
 
-  jg-plans@0.6.1:
+  jg-plans@0.7.0:
     dependencies:
       jg-crypto: 0.3.0
       jg-exception: 1.7.1
@@ -11445,11 +11435,6 @@ snapshots:
     dependencies:
       jg-exception: 1.7.1
       jg-utilities: 1.8.0
-
-  jg-utilities@1.7.0:
-    dependencies:
-      jg-exception: 1.7.0
-      uuid: 14.0.3
 
   jg-utilities@1.8.0:
     dependencies:
