@@ -352,7 +352,7 @@ export const DrawerHeader = ({
         <span
           aria-hidden="true"
           data-slot="drawer-handle"
-          className="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-muted/40"
+          className="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-foreground/25"
         />
       ) : null}
       <div className="grid min-w-0 gap-1.5">{children}</div>

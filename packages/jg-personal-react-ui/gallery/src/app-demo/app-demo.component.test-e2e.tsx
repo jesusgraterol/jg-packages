@@ -47,6 +47,10 @@ test('opens details as a bottom sheet on a phone, which its close button closes'
   await opener.click();
   const sheet = page.getByRole('dialog', { name: 'Session details' });
   await expect(sheet).toBeVisible();
+  await expect(sheet.locator('[data-slot="drawer-handle"]')).not.toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0)',
+  );
   await expect(sheet).toHaveAttribute('data-side', 'bottom');
 
   // it spans the phone at the bottom, sized to its content, and moves without animation
@@ -142,6 +146,10 @@ for (const theme of ['light', 'dark'] as const) {
     await opener.click();
     const sheet = page.getByRole('dialog', { name: 'Session details', exact: true });
     await expect(sheet).toBeVisible();
+    await expect(sheet.locator('[data-slot="drawer-handle"]')).not.toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)',
+    );
     const last = sheet.getByRole('button', { name: 'Session 64', exact: true });
     await expect(last).not.toBeInViewport();
     const heading = sheet.getByRole('heading', { name: 'Session details', exact: true });
