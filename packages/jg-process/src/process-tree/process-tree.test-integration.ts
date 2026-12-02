@@ -20,10 +20,11 @@ const IS_WINDOWS = process.platform === 'win32';
 // a child script that ignores SIGTERM and starts a grandchild that ignores it too
 const STUBBORN_PARENT = (pidFile: string): string => `
   const { spawn } = require('node:child_process');
-  const { writeFileSync } = require('node:fs');
+  const { renameSync, writeFileSync } = require('node:fs');
   process.on('SIGTERM', () => {});
   const grandchild = spawn(process.execPath, ['-e', 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)'], { stdio: 'ignore' });
-  writeFileSync(${JSON.stringify(pidFile)}, JSON.stringify({ child: process.pid, grandchild: grandchild.pid }));
+  writeFileSync(${JSON.stringify(`${pidFile}.tmp`)}, JSON.stringify({ child: process.pid, grandchild: grandchild.pid }));
+  renameSync(${JSON.stringify(`${pidFile}.tmp`)}, ${JSON.stringify(pidFile)});
   setInterval(() => {}, 1000);
 `;
 
@@ -57,8 +58,10 @@ describe.skipIf(IS_WINDOWS)('startProcess & stopProcessTree', () => {
     directory = await mkdtemp(join(tmpdir(), 'jg-process-'));
   });
 
-  afterEach(() => {
-    children.splice(0).forEach((child) => child.kill('SIGKILL'));
+  afterEach(async () => {
+    const stopped = await Promise.allSettled(
+      children.splice(0).map((child) => stopProcessTree(child, 0)),
+    );
     recordedPids.splice(0).forEach((pid) => {
       try {
         process.kill(pid, 'SIGKILL');
@@ -66,6 +69,7 @@ describe.skipIf(IS_WINDOWS)('startProcess & stopProcessTree', () => {
         // the process is already gone
       }
     });
+    expect(stopped.filter((result) => result.status === 'rejected')).toStrictEqual([]);
   });
 
   afterAll(async () => {
@@ -119,6 +123,7 @@ describe.skipIf(IS_WINDOWS)('startProcess & stopProcessTree', () => {
       stdio: 'ignore',
     });
     children.push(child);
+    // the child renames the file into place, so it's whole once it exists
     await waitFor(() => existsSync(pidFile));
     const pids = JSON.parse(readFileSync(pidFile, 'utf-8')) as {
       child: number;
