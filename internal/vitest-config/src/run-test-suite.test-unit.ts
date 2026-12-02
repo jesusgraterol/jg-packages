@@ -43,6 +43,18 @@ test('CI browser images match the workspace Playwright version', () => {
   expect(images).toStrictEqual(Array(2).fill(`mcr.microsoft.com/playwright:v${version}-noble`));
 });
 
+test('CI keeps PR cancellation separate from branch publication', () => {
+  const workflow = readFileSync(join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
+  const concurrency = /^concurrency:\n {2}group: (.+)\n {2}cancel-in-progress: (.+)$/mu.exec(
+    workflow,
+  );
+
+  expect(concurrency?.slice(1)).toStrictEqual([
+    "${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number || github.run_id) || github.ref }}",
+    "${{ github.event_name == 'pull_request' }}",
+  ]);
+});
+
 test('browser tasks retain the container binary path in strict mode', () => {
   const { tasks } = JSON.parse(readFileSync(join(ROOT, 'turbo.json'), 'utf8')) as {
     tasks: Record<string, { env?: string[] }>;
