@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.2
+
+### Fixed
+
+- Whole-call and attempt deadlines, and caller cancellation, settle requests even when `fetch` or a response body ignores the request signal. Cancelled body reads release their reader without waiting for the underlying source's cleanup. A late response from an expired attempt is discarded and cannot change a retry's metadata or become a successful result.
+
 ## 0.5.1
 
 ### Fixed

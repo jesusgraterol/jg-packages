@@ -112,6 +112,8 @@ Network errors, attempt timeouts, and retryable statuses retry. A `429` retries 
 
 Pass `signal` to cancel: its abort reports `ABORTED`, or `TIMEOUT` when its reason is a `TimeoutError`, such as `AbortSignal.timeout(5000)`'s.
 
+Deadlines cover fetching and reading the response body, even if the transport ignores cancellation. An expired attempt's late result is discarded. The signal still asks the transport to stop, but settling the request does not prove that remote work stopped. With `parseAs: 'response'`, a successful response's body belongs to the caller and is read outside the request's deadline.
+
 ### Errors
 
 The error is a `FetchException`, an `Exception` from `jg-exception`:
