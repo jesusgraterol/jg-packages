@@ -83,6 +83,8 @@ Each package's `vitest.config.ts` calls `createVitestConfig()` from `@jg-package
 
 ### CI and website boundaries
 
+The native OS gate runs its existing filesystem, process, Git and environment checks on Windows and macOS 26 Intel, with Node.js 22.17.0. The explicit `macos-26-intel` label keeps the release gate off the ARM64 pool selected by `macos-latest`; Apple Silicon is not a separate required lane.
+
 Package publication runs through `ci.yml`; its dependency installs, static checks, essential test tasks and formatting exclude the private website. Astro library formatting uses the library gallery's Tailwind entry, without website dependencies. Browser and E2E jobs use the official Playwright image matching the workspace catalog, with browser binaries and system libraries already installed. The release job uses a standard runner and still qualifies the installed package artifacts, including the UI gallery builds. Browser, E2E and coverage tasks retain `PLAYWRIGHT_BROWSERS_PATH` in their hashed environment. Unit checks bind the image pins to the catalog and protect this environment contract; their cache inputs include the root configuration files they read. Website E2E remains full-only. `pages.yml` independently runs essential website tests, lints, typechecks, formats, builds and deploys the website on main pushes, so a site failure cannot fail npm publication. Browser checks for shipped UI and service-worker packages, exact-tarball consumers, runtime floors and native OS checks remain package guarantees.
 
 ### Foundational family classification
