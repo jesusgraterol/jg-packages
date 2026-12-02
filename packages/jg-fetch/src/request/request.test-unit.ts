@@ -9,6 +9,7 @@ const URL_WITH_TOKEN = 'https://api.example.com/users?key=secret-token';
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('request result types', () => {
@@ -50,6 +51,141 @@ describe('request result types', () => {
 });
 
 describe('request', () => {
+  test.each([
+    ['fetch', 'TIMEOUT'],
+    ['fetch', 'ABORTED'],
+    ['body', 'TIMEOUT'],
+    ['body', 'ABORTED'],
+  ] as const)('settles an uncooperative %s as %s', async (stage, kind) => {
+    const stopped = new AbortController();
+    if (kind === 'TIMEOUT') {
+      vi.spyOn(AbortSignal, 'timeout').mockReturnValue(stopped.signal);
+    }
+    let finishFetch!: (response: Response) => void;
+    const pendingFetch = new Promise<Response>((resolve) => {
+      finishFetch = resolve;
+    });
+    let finishCancellation!: () => void;
+    const pendingCancellation = new Promise<void>((resolve) => {
+      finishCancellation = resolve;
+    });
+    const cancel = vi.fn(() => pendingCancellation);
+    let bodyController!: ReadableStreamDefaultController<Uint8Array>;
+    const response = new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          bodyController = controller;
+          controller.enqueue(
+            new TextEncoder().encode('{"success":true,"data":{"ok":true},"error":null}'),
+          );
+        },
+        cancel,
+      }),
+    );
+    const fetchSpy = vi.fn(() => (stage === 'fetch' ? pendingFetch : Promise.resolve(response)));
+    vi.stubGlobal('fetch', fetchSpy);
+    const operation = request(URL_WITH_TOKEN, {
+      parseAs: 'envelope',
+      retryDelaysSeconds: [],
+      ...(kind === 'ABORTED' ? { signal: stopped.signal } : {}),
+    });
+    const settled = vi.fn();
+    void operation.then(settled);
+    try {
+      await vi.waitFor(() => {
+        expect(fetchSpy).toHaveBeenCalledOnce();
+        if (stage === 'body') {
+          expect(response.body?.locked).toBe(true);
+        }
+      });
+      stopped.abort(
+        kind === 'TIMEOUT'
+          ? new DOMException('The deadline expired.', 'TimeoutError')
+          : new DOMException('Cancelled.', 'AbortError'),
+      );
+      await vi.waitFor(() => expect(settled).toHaveBeenCalledOnce());
+      const result = await operation;
+      expect(result.data).toBeNull();
+      expect(result.error).toMatchObject({ kind, attempts: 1 });
+      expect(result.error?.message).toBe(
+        kind === 'TIMEOUT' ? 'The request timed out.' : 'The request was aborted.',
+      );
+      if (stage === 'body') {
+        await vi.waitFor(() => expect(response.body?.locked).toBe(false));
+        expect(cancel).toHaveBeenCalledOnce();
+      }
+    } finally {
+      finishFetch(response);
+      if (cancel.mock.calls.length === 0) {
+        bodyController.close();
+      }
+      finishCancellation();
+      await operation;
+    }
+  });
+
+  test('ignores a late timed-out response while a retry is running', async () => {
+    const deadline = new AbortController();
+    vi.spyOn(AbortSignal, 'timeout')
+      .mockReturnValueOnce(new AbortController().signal)
+      .mockReturnValueOnce(deadline.signal)
+      .mockReturnValue(new AbortController().signal);
+    let finishFirst!: (response: Response) => void;
+    let finishSecond!: (response: Response) => void;
+    const first = new Promise<Response>((resolve) => {
+      finishFirst = resolve;
+    });
+    const second = new Promise<Response>((resolve) => {
+      finishSecond = resolve;
+    });
+    const fetchSpy = vi.fn().mockReturnValueOnce(first).mockReturnValueOnce(second);
+    vi.stubGlobal('fetch', fetchSpy);
+    const cancel = vi.fn();
+    let lateBodyController!: ReadableStreamDefaultController;
+    const lateResponse = new Response(
+      new ReadableStream({
+        start(controller) {
+          lateBodyController = controller;
+        },
+        cancel,
+      }),
+      { status: 201 },
+    );
+    const operation = request(URL_WITH_TOKEN, {
+      attemptTimeoutSeconds: 1,
+      retryDelaysSeconds: [0],
+    });
+    try {
+      await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledOnce());
+      deadline.abort(new DOMException('The attempt expired.', 'TimeoutError'));
+      await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
+      finishFirst(lateResponse);
+      await vi.waitFor(() => expect(cancel).toHaveBeenCalledOnce());
+      finishSecond(Response.json({ attempt: 2 }));
+      const result = await operation;
+      expect(result.error).toBeNull();
+      expect(result.data).toStrictEqual({ attempt: 2 });
+      expect(result.meta).toMatchObject({ attempts: 2, status: 200 });
+    } finally {
+      finishFirst(lateResponse);
+      finishSecond(Response.json({ attempt: 2 }));
+      if (cancel.mock.calls.length === 0) {
+        lateBodyController.close();
+      }
+      await operation;
+    }
+  });
+
+  test('does not dispatch an already-aborted request', async () => {
+    const fetchSpy = vi.fn(() => Promise.resolve(Response.json({ ok: true })));
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const result = await request(URL_WITH_TOKEN, { signal: AbortSignal.abort() });
+
+    expect(result.error?.kind).toBe('ABORTED');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   test('never throws for invalid options, URLs, bodies, or headers', async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);

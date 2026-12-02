@@ -153,6 +153,7 @@ const runAttempt = async <T>(
   onResponse: (response: Response) => void,
 ): Promise<T> => {
   const headers = await buildHeaders(options, body, attempt, signal);
+  signal.throwIfAborted();
   let request: Request;
   try {
     // a streamed body needs duplex: 'half', which RequestInit doesn't type everywhere yet
@@ -169,8 +170,13 @@ const runAttempt = async <T>(
     throw new RequestFailure('INVALID_OPTIONS', { cause: error });
   }
   const response = await fetch(request);
+  if (signal.aborted) {
+    // a transport may resolve after its attempt ended; discard its body without delaying cleanup
+    void response.body?.cancel().catch(() => undefined);
+    signal.throwIfAborted();
+  }
   onResponse(response);
-  return readResponse(response, options.method, options);
+  return readResponse(response, options.method, options, signal);
 };
 
 /**
@@ -294,9 +300,14 @@ export async function request<T>(
         : AbortSignal.any([callSignal, AbortSignal.timeout(resolved.attemptTimeoutMs)]);
     let failure: RequestFailure;
     try {
-      const data = await runAttempt(target, body, resolved, attempts, attemptSignal, (response) => {
-        lastResponse = response;
-      });
+      attemptSignal.throwIfAborted();
+      const data = await raceSignal(
+        runAttempt(target, body, resolved, attempts, attemptSignal, (response) => {
+          lastResponse = response;
+        }),
+        attemptSignal,
+      );
+      attemptSignal.throwIfAborted();
       return { data, error: null, meta: getMeta() };
     } catch (error) {
       failure = toFailure(error, callSignal, attemptSignal);

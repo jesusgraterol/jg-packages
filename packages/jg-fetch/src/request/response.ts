@@ -16,12 +16,14 @@ const NO_BODY_STATUSES = new Set([204, 205, 304]);
  * @param response The response.
  * @param maxBytes The most bytes to read.
  * @param tooLarge Builds the error thrown when there are too many.
+ * @param signal The attempt's cancellation signal, when reading for request.
  * @returns A promise that resolves to the bytes.
  */
 const readBytes = async (
   response: Response,
   maxBytes: number,
   tooLarge: () => Error,
+  signal?: AbortSignal,
 ): Promise<Uint8Array<ArrayBuffer>> => {
   if (response.body === null) {
     return new Uint8Array(0);
@@ -35,9 +37,16 @@ const readBytes = async (
   const reader: ReadableStreamDefaultReader<Uint8Array> = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let totalBytes = 0;
+  const cancel = (): void => {
+    // reader cancellation settles pending reads even if the underlying source's cleanup hangs
+    void reader.cancel(signal?.reason).catch(() => undefined);
+  };
+  signal?.addEventListener('abort', cancel, { once: true });
   try {
+    signal?.throwIfAborted();
     for (;;) {
       const { done, value } = await reader.read();
+      signal?.throwIfAborted();
       if (done) {
         break;
       }
@@ -49,6 +58,7 @@ const readBytes = async (
       chunks.push(value);
     }
   } finally {
+    signal?.removeEventListener('abort', cancel);
     // unlocks the body however the read ends, so a caller can still inspect or cancel it
     reader.releaseLock();
   }
@@ -212,6 +222,7 @@ const readEnvelope = <T>(
  * @param response The response.
  * @param method The request's method.
  * @param options The resolved options.
+ * @param signal The attempt's cancellation signal.
  * @returns A promise that resolves to the data.
  * @throws
  * - HTTP_ERROR: The server returned an unsuccessful status.
@@ -220,11 +231,13 @@ const readEnvelope = <T>(
  * - ENVELOPE_INVALID: The response is not a valid API envelope.
  * - RESPONSE_INVALID: The response data failed schema validation.
  * - RESPONSE_TOO_LARGE: The response exceeded maxResponseBytes.
+ * - The attempt's abort reason when cancelled.
  */
 export const readResponse = async <T>(
   response: Response,
   method: IHttpMethod,
   options: IResolvedOptions<T>,
+  signal: AbortSignal,
 ): Promise<T> => {
   const details: IFailureDetails = {
     status: response.status,
@@ -236,7 +249,7 @@ export const readResponse = async <T>(
   const readText = async (): Promise<string> =>
     hasBody
       ? new TextDecoder().decode(
-          await readBytes(response, options.maxResponseBytes, tooLargeFailure),
+          await readBytes(response, options.maxResponseBytes, tooLargeFailure, signal),
         )
       : '';
 
@@ -262,7 +275,7 @@ export const readResponse = async <T>(
 
   if (options.parseAs === 'bytes' || options.parseAs === 'blob') {
     const bytes = hasBody
-      ? await readBytes(response, options.maxResponseBytes, tooLargeFailure)
+      ? await readBytes(response, options.maxResponseBytes, tooLargeFailure, signal)
       : new Uint8Array(0);
     if (!response.ok) {
       throw httpError(response.status, details, toErrorBody(new TextDecoder().decode(bytes)));
