@@ -13,8 +13,10 @@ export const drawerPopupVariants = cva(
         left: 'border-r [transform:translateX(var(--drawer-swipe-movement-x))] data-ending-style:[transform:translateX(-100%)] data-starting-style:[transform:translateX(-100%)]',
         right:
           'border-l [transform:translateX(var(--drawer-swipe-movement-x))] data-ending-style:[transform:translateX(100%)] data-starting-style:[transform:translateX(100%)]',
+        // Base UI freezes an inline transform during a swipe. Separate translation cancels
+        // upward elasticity while preserving that interrupted-animation and release geometry.
         bottom:
-          'rounded-t-2xl border-t [transform:translateY(var(--drawer-swipe-movement-y))] data-ending-style:[transform:translateY(100%)] data-starting-style:[transform:translateY(100%)]',
+          'rounded-t-2xl border-t [transform:translateY(var(--drawer-swipe-movement-y))] [translate:0_max(0px,calc(-1*var(--drawer-swipe-movement-y)))] data-ending-style:[transform:translateY(100%)] data-starting-style:[transform:translateY(100%)]',
       },
       size: {
         small: 'max-w-64',

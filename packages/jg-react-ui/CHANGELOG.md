@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.3
+
+### Fixed
+
+- Keep bottom sheets attached to the bottom edge during upward drags. Add a compact visual drag handle while retaining downward swipe dismissal, scrolling and reduced motion.
+
 ## 0.10.2
 
 ### Fixed
