@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.2
+
+### Fixed
+
+- Require jg-react-ui 0.10.3 for attached bottom-sheet gestures and the compact drag handle.
+
 ## 0.10.1
 
 ### Fixed

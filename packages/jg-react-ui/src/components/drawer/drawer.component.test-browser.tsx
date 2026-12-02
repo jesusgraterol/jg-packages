@@ -555,15 +555,21 @@ describe('Drawer', () => {
       expect(sheet.className).not.toContain('h-full');
       expect(sheet.className).toContain('data-starting-style:[transform:translateY(100%)]');
       expect(sheet.className).toContain('[transform:translateY(var(--drawer-swipe-movement-y))]');
+      expect(sheet.className).toContain(
+        '[translate:0_max(0px,calc(-1*var(--drawer-swipe-movement-y)))]',
+      );
       expect(sheet.className).toContain('motion-reduce:transition-none');
       const viewport = document.body.querySelector<HTMLElement>('[data-slot="drawer-viewport"]');
       expect(viewport?.className).toContain('items-end');
       // the sheet stops short of the notch, so its header and close button skip its inset
       const header = document.body.querySelector<HTMLElement>('[data-slot="drawer-header"]');
-      expect(header?.className).toContain('pt-4');
+      expect(header?.className).toContain('pt-6');
+      expect(
+        header?.querySelector('[data-slot="drawer-handle"]')?.getAttribute('aria-hidden'),
+      ).toBe('true');
       expect(header?.className).not.toContain('safe-area-inset-top');
       const closeButton = document.body.querySelector<HTMLElement>('[aria-label="Close drawer"]');
-      expect(closeButton?.className).toContain('top-4');
+      expect(closeButton?.className).toContain('top-6');
       expect(closeButton?.className).not.toContain('safe-area-inset-top');
       const body = document.body.querySelector<HTMLElement>('[data-slot="drawer-body"]');
       expect(body?.className).toContain('overscroll-contain');

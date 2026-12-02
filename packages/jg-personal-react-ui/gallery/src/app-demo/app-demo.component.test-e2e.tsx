@@ -69,45 +69,68 @@ test('opens details as a bottom sheet on a phone, which its close button closes'
   await expect(opener).toBeFocused();
 });
 
-test('closes the bottom sheet with a swipe down', async ({ browser, browserName }) => {
-  test.skip(browserName !== 'chromium', 'only Chromium takes touch moves, through DevTools');
-  const context = await browser.newContext({
-    baseURL: 'http://127.0.0.1:4178',
-    hasTouch: true,
-    reducedMotion: 'reduce',
-    viewport: { width: 320, height: 640 },
-  });
-  try {
-    const page = await context.newPage();
-    await page.goto('/app');
-    await page.getByRole('button', { name: 'Details' }).tap();
-    const sheet = page.getByRole('dialog', { name: 'Session details' });
-    await expect(sheet).toBeVisible();
-    await expect
-      .poll(async () => (await readBox(page, '[data-slot="drawer-content"]')).bottom)
-      .toBeCloseTo(640, 0);
-    const header = await readBox(page, '[data-slot="drawer-header"]');
-    const x = header.left + 24;
-    const y = header.top + header.height / 2;
-    const devTools = await context.newCDPSession(page);
-
-    await devTools.send('Input.dispatchTouchEvent', {
-      type: 'touchStart',
-      touchPoints: [{ x, y }],
+for (const reducedMotion of ['reduce', 'no-preference'] as const)
+  test(`keeps the bottom sheet attached on upward and cancelled drags, and closes with a swipe down in ${reducedMotion}`, async ({
+    browser,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'only Chromium takes touch moves, through DevTools');
+    const context = await browser.newContext({
+      baseURL: 'http://127.0.0.1:4178',
+      hasTouch: true,
+      reducedMotion,
+      viewport: { width: 320, height: 640 },
     });
-    for (let step = 1; step <= 15; step += 1) {
-      await devTools.send('Input.dispatchTouchEvent', {
-        type: 'touchMove',
-        touchPoints: [{ x, y: y + step * 20 }],
-      });
-    }
-    await devTools.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    try {
+      const page = await context.newPage();
+      await page.goto('/app');
+      await page.getByRole('button', { name: 'Details' }).tap();
+      const sheet = page.getByRole('dialog', { name: 'Session details' });
+      await expect(sheet).toBeVisible();
+      await expect
+        .poll(async () => (await readBox(page, '[data-slot="drawer-content"]')).bottom)
+        .toBeCloseTo(640, 0);
+      const header = await readBox(page, '[data-slot="drawer-header"]');
+      const x = header.left + 24;
+      const y = header.top + header.height / 2;
+      const devTools = await context.newCDPSession(page);
 
-    await expect(sheet).toBeHidden();
-  } finally {
-    await context.close();
-  }
-});
+      await devTools.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x, y }],
+      });
+      for (const delta of [-12, -24, -48, -80]) {
+        await devTools.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x, y: y + delta }],
+        });
+      }
+      await expect
+        .poll(async () => (await readBox(page, '[data-slot="drawer-content"]')).bottom)
+        .toBeGreaterThanOrEqual(639);
+      await devTools.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+      await expect
+        .poll(async () => (await readBox(page, '[data-slot="drawer-content"]')).bottom)
+        .toBeCloseTo(640, 0);
+      await expect(sheet).toBeVisible();
+
+      await devTools.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x, y }],
+      });
+      for (let step = 1; step <= 15; step += 1) {
+        await devTools.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x, y: y + step * 20 }],
+        });
+      }
+      await devTools.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
+      await expect(sheet).toBeHidden();
+    } finally {
+      await context.close();
+    }
+  });
 
 for (const theme of ['light', 'dark'] as const) {
   test(`scrolls long bottom-sheet content while its header and page stay fixed in ${theme}`, async ({

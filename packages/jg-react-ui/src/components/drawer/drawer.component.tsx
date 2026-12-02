@@ -298,7 +298,7 @@ export const DrawerContent = ({
                 buttonVariants({ size: 'icon-touch', variant: 'ghost' }),
                 'absolute right-[max(0.75rem,env(safe-area-inset-right))] z-10 rounded-none not-disabled:not-aria-disabled:hover:bg-transparent not-disabled:not-aria-disabled:active:not-aria-[haspopup]:translate-y-0 lg:rounded-lg',
                 // a bottom sheet stops short of the notch, so only a side drawer keeps its inset
-                side === 'bottom' ? 'top-4' : 'top-[max(1rem,env(safe-area-inset-top))]',
+                side === 'bottom' ? 'top-6' : 'top-[max(1rem,env(safe-area-inset-top))]',
               )}
             >
               <span
@@ -344,10 +344,17 @@ export const DrawerHeader = ({
       className={cn(
         drawerHeaderVariants({ density }),
         // a bottom sheet stops short of the notch, so only a side drawer pads for it
-        side === 'bottom' ? 'pt-4' : undefined,
+        side === 'bottom' ? 'pt-6' : undefined,
         actions ? 'grid-cols-[minmax(0,1fr)_auto] items-start' : undefined,
       )}
     >
+      {side === 'bottom' ? (
+        <span
+          aria-hidden="true"
+          data-slot="drawer-handle"
+          className="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-muted/40"
+        />
+      ) : null}
       <div className="grid min-w-0 gap-1.5">{children}</div>
       {actions ? <div className="flex items-center justify-end gap-1">{actions}</div> : null}
     </header>
