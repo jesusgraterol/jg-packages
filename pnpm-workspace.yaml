@@ -41,4 +41,5 @@ allowBuilds:
   ssh2: false
 
 minimumReleaseAgeExclude:
-  - jg-plans@0.6.1
+  # Reviewed planning CLI rollout, published 2026-12-02.
+  - jg-plans@0.7.0
